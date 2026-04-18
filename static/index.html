@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RecommendTube</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: sans-serif;
+      background: #f5f5f5;
+      color: #333;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      color: #cc0000;
+      margin-bottom: 32px;
+      letter-spacing: 0.02em;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid #ddd;
+      border-radius: 10px;
+      padding: 24px;
+      width: 100%;
+      max-width: 520px;
+      margin-bottom: 20px;
+    }
+
+    .card h2 {
+      font-size: 0.85rem;
+      font-weight: bold;
+      color: #888;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 14px;
+    }
+
+    input[type="url"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input[type="url"]:focus { border-color: #cc0000; }
+
+    button {
+      padding: 9px 22px;
+      background: #cc0000;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover  { background: #aa0000; }
+    button:active { background: #880000; }
+
+    .result {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      display: none;          /* 初期状態は非表示 */
+      word-break: break-all;
+    }
+    .result.success { background: #e8f5e9; color: #2e7d32; display: block; }
+    .result.error   { background: #ffebee; color: #c62828; display: block; }
+
+    .result a {
+      color: inherit;
+      font-weight: bold;
+      text-decoration: underline;
+    }
+
+    /* 埋め込みプレイヤー（16:9 レスポンシブ） */
+    .player-wrap {
+      position: relative;
+      padding-top: 56.25%;
+      margin-top: 4px;
+      background: #000;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .player-wrap iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+    .player-url {
+      margin-top: 8px;
+      font-size: 0.8rem;
+      word-break: break-all;
+    }
+
+    .vote-area {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .btn-bad          { background: #555; }
+    .btn-bad:hover    { background: #333; }
+    .btn-bad:active   { background: #111; }
+    .vote-msg {
+      margin-top: 8px;
+      font-size: 0.85rem;
+      min-height: 1.2em;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>RecommendTube</h1>
+
+  <!-- ── 登録カード ──────────────────────────────── -->
+  <div class="card">
+    <h2>YouTube URL を登録する</h2>
+    <input
+      type="url"
+      id="urlInput"
+      placeholder="https://www.youtube.com/watch?v=..."
+    />
+    <button onclick="postVideo()">投稿する</button>
+    <div class="result" id="postResult"></div>
+  </div>
+
+  <!-- ── ランダム取得カード ──────────────────────── -->
+  <div class="card">
+    <h2>ランダムに動画を取得する</h2>
+    <button onclick="getRandomVideo()">ランダム取得</button>
+    <div class="result" id="randomResult"></div>
+  </div>
+
+  <script>
+    // 現在プレイヤーに表示している動画の DB ID
+    let currentVideoId = null;
+
+    // ── URL を登録する ─────────────────────────────────────────────────────────
+    async function postVideo() {
+      const input = document.getElementById("urlInput");
+      const url = input.value.trim();
+
+      if (!url) {
+        showText("postResult", "URL を入力してください", "error");
+        return;
+      }
+
+      try {
+        const res = await fetch("/videos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url }),
+        });
+        const data = await res.json();
+
+        if (res.ok) {
+          showText("postResult", "登録しました: " + data.url, "success");
+          input.value = "";
+        } else {
+          showText("postResult", "エラー: " + formatDetail(data.detail), "error");
+        }
+      } catch {
+        showText("postResult", "サーバーに接続できませんでした。uvicorn が起動しているか確認してください。", "error");
+      }
+    }
+
+    // ── ランダムで 1 件取得する ────────────────────────────────────────────────
+    async function getRandomVideo() {
+      try {
+        const res = await fetch("/videos/random");
+        const data = await res.json();
+
+        if (res.ok) {
+          showPlayer("randomResult", data);
+        } else {
+          showText("randomResult", "エラー: " + formatDetail(data.detail), "error");
+        }
+      } catch {
+        showText("randomResult", "サーバーに接続できませんでした。uvicorn が起動しているか確認してください。", "error");
+      }
+    }
+
+    // ── ヘルパー関数 ────────────────────────────────────────────────────────────
+
+    /**
+     * FastAPI の detail フィールドを人間向け文字列に変換する。
+     *   - 文字列 → そのまま返す
+     *   - 配列   → 各要素の msg を取り出して結合する
+     *             Pydantic v2 は先頭に "Value error, " を付けるので除去する
+     *   - その他 → 汎用メッセージを返す
+     */
+    function formatDetail(detail) {
+      if (typeof detail === "string") {
+        return detail;
+      }
+      if (Array.isArray(detail)) {
+        return detail
+          .map(function (item) {
+            var msg = item.msg || "入力形式が正しくありません";
+            return msg.replace(/^Value error,\s*/i, "");
+          })
+          .join(" / ");
+      }
+      return "入力形式が正しくありません";
+    }
+
+    /** テキストメッセージを表示する */
+    function showText(id, message, type) {
+      const el = document.getElementById(id);
+      el.className = `result ${type}`;
+      el.textContent = message;         // textContent は XSS の心配がない
+    }
+
+    /**
+     * YouTube URL から動画 ID（11文字）を取り出す。
+     * 対応形式:
+     *   https://www.youtube.com/watch?v=VIDEO_ID
+     *   https://youtu.be/VIDEO_ID
+     * 取り出せなかった場合は null を返す。
+     */
+    function extractVideoId(url) {
+      var m = url.match(/[?&]v=([\w-]{11})/);
+      if (m) return m[1];
+      m = url.match(/youtu\.be\/([\w-]{11})/);
+      if (m) return m[1];
+      return null;
+    }
+
+    /**
+     * 埋め込みプレイヤーと投票ボタンを表示する。
+     * videoData = { id, url, good_count, bad_count }
+     */
+    function showPlayer(containerId, videoData) {
+      const el = document.getElementById(containerId);
+      const ytId = extractVideoId(videoData.url);
+
+      if (!ytId) {
+        el.className = "result error";
+        el.textContent = "動画 ID を取り出せませんでした: " + videoData.url;
+        return;
+      }
+
+      currentVideoId = videoData.id;
+      const safeUrl  = escapeHtml(videoData.url);
+      const embedUrl = "https://www.youtube.com/embed/" + ytId;
+
+      el.className = "result success";
+      el.innerHTML =
+        '<div class="player-wrap">' +
+          '<iframe src="' + embedUrl + '" allowfullscreen></iframe>' +
+        '</div>' +
+        '<p class="player-url">' +
+          '<a href="' + safeUrl + '" target="_blank" rel="noopener">' + safeUrl + '</a>' +
+        '</p>' +
+        '<div class="vote-area">' +
+          '<button onclick="castVote(\'good\')">👍 Good (<span id="goodCount">' + (videoData.good_count || 0) + '</span>)</button>' +
+          '<button class="btn-bad" onclick="castVote(\'bad\')">👎 Bad (<span id="badCount">' + (videoData.bad_count || 0) + '</span>)</button>' +
+        '</div>' +
+        '<p class="vote-msg" id="voteMsg"></p>';
+    }
+
+    /** good/bad 投票を送信し、件数表示を更新する */
+    async function castVote(voteType) {
+      if (!currentVideoId) return;
+      const visitorId = getOrCreateVisitorId();
+
+      try {
+        const res = await fetch("/videos/" + currentVideoId + "/vote", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ visitor_id: visitorId, vote_type: voteType }),
+        });
+        const data = await res.json();
+        const msg = document.getElementById("voteMsg");
+
+        if (res.ok) {
+          document.getElementById("goodCount").textContent = data.good_count;
+          document.getElementById("badCount").textContent  = data.bad_count;
+          msg.textContent = "投票しました！";
+        } else if (res.status === 409) {
+          msg.textContent = "この動画にはすでに投票済みです";
+        } else {
+          msg.textContent = "エラー: " + formatDetail(data.detail);
+        }
+      } catch {
+        document.getElementById("voteMsg").textContent = "サーバーに接続できませんでした";
+      }
+    }
+
+    /** localStorage から visitor_id を取得、なければ生成して保存する */
+    function getOrCreateVisitorId() {
+      let id = localStorage.getItem("visitor_id");
+      if (!id) {
+        id = crypto.randomUUID?.() ?? generateFallbackId();
+        localStorage.setItem("visitor_id", id);
+      }
+      return id;
+    }
+
+    /**
+     * crypto.randomUUID() が使えない環境（平文 HTTP など）向けのフォールバック。
+     * Date.now() + Math.random() を組み合わせた UUID v4 ライクな文字列を返す。
+     * 完全な UUID ではないが、実用上十分に衝突しにくい。
+     */
+    function generateFallbackId() {
+      return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+        var r = (Date.now() + Math.random() * 16) % 16 | 0;
+        return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+      });
+    }
+
+    /** HTML 特殊文字をエスケープして XSS を防ぐ */
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      }[c]));
+    }
+  </script>
+
+</body>
+</html>
