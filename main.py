@@ -50,6 +50,12 @@ def index():
     return FileResponse(BASE_DIR / "static" / "index.html")
 
 
+# ─── LP ───────────────────────────────────────────────────────────────────────
+@app.get("/lp", include_in_schema=False)
+def lp():
+    return FileResponse(BASE_DIR / "static" / "lp.html")
+
+
 # ─── 予期しないエラーをすべてここで受け取り、500 を返す ─────────────────────
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):

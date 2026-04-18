@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RecommendTube — YouTube 動画をみんなで共有・評価</title>
+  <meta name="description" content="YouTube URL を登録して、ランダムに動画を発見。good/bad で評価を共有できるシンプルなサービスです。">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red:    #cc0000;
+      --red-dk: #aa0000;
+      --bg:     #f9f9f9;
+      --white:  #ffffff;
+      --gray:   #666;
+      --border: #e0e0e0;
+      --text:   #1a1a1a;
+      --radius: 12px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+
+    /* ── HEADER ──────────────────────────────────────────────────── */
+    header {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .header-inner {
+      max-width: 960px;
+      margin: 0 auto;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .logo {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--red);
+      text-decoration: none;
+      letter-spacing: -0.02em;
+    }
+    .header-cta {
+      background: var(--red);
+      color: var(--white);
+      border: none;
+      border-radius: 6px;
+      padding: 7px 18px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+    .header-cta:hover { background: var(--red-dk); }
+
+    /* ── HERO ────────────────────────────────────────────────────── */
+    .hero {
+      background: linear-gradient(135deg, #fff 0%, #fff5f5 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 80px 24px 72px;
+      text-align: center;
+    }
+    .hero-badge {
+      display: inline-block;
+      background: #fff0f0;
+      color: var(--red);
+      border: 1px solid #fcc;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 4px 14px;
+      margin-bottom: 24px;
+      text-transform: uppercase;
+    }
+    .hero h1 {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+      margin-bottom: 20px;
+    }
+    .hero h1 span { color: var(--red); }
+    .hero p {
+      font-size: 1.1rem;
+      color: var(--gray);
+      max-width: 520px;
+      margin: 0 auto 36px;
+    }
+    .hero-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .btn-primary {
+      display: inline-block;
+      background: var(--red);
+      color: var(--white);
+      border: none;
+      border-radius: 8px;
+      padding: 13px 28px;
+      font-size: 1rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .btn-primary:hover  { background: var(--red-dk); }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-secondary {
+      display: inline-block;
+      background: transparent;
+      color: var(--red);
+      border: 2px solid var(--red);
+      border-radius: 8px;
+      padding: 11px 24px;
+      font-size: 1rem;
+      font-weight: 700;
+      text-decoration: none;
+      transition: background 0.15s, color 0.15s;
+    }
+    .btn-secondary:hover {
+      background: var(--red);
+      color: var(--white);
+    }
+
+    /* ── SECTION COMMON ──────────────────────────────────────────── */
+    section { padding: 72px 24px; }
+    .section-inner {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    .section-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--red);
+      margin-bottom: 10px;
+    }
+    .section-title {
+      font-size: clamp(1.5rem, 3vw, 2.1rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+    .section-sub {
+      color: var(--gray);
+      max-width: 480px;
+      margin-bottom: 48px;
+    }
+
+    /* ── FEATURES ────────────────────────────────────────────────── */
+    .features { background: var(--white); }
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 24px;
+    }
+    .feature-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px 24px;
+    }
+    .feature-icon {
+      font-size: 2rem;
+      margin-bottom: 14px;
+      display: block;
+    }
+    .feature-card h3 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .feature-card p {
+      font-size: 0.9rem;
+      color: var(--gray);
+      line-height: 1.65;
+    }
+
+    /* ── HOW IT WORKS ────────────────────────────────────────────── */
+    .how { background: var(--bg); }
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0;
+      position: relative;
+    }
+    .step {
+      text-align: center;
+      padding: 0 24px;
+      position: relative;
+    }
+    .step:not(:last-child)::after {
+      content: "→";
+      position: absolute;
+      right: -8px;
+      top: 28px;
+      font-size: 1.4rem;
+      color: var(--border);
+    }
+    .step-num {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: var(--red);
+      color: var(--white);
+      font-size: 1.2rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 16px;
+    }
+    .step h3 {
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .step p {
+      font-size: 0.88rem;
+      color: var(--gray);
+    }
+
+    /* ── CTA BANNER ──────────────────────────────────────────────── */
+    .cta-banner {
+      background: var(--red);
+      color: var(--white);
+      text-align: center;
+      padding: 72px 24px;
+    }
+    .cta-banner h2 {
+      font-size: clamp(1.6rem, 3vw, 2.2rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+    .cta-banner p {
+      opacity: 0.85;
+      margin-bottom: 32px;
+      font-size: 1rem;
+    }
+    .btn-white {
+      display: inline-block;
+      background: var(--white);
+      color: var(--red);
+      border-radius: 8px;
+      padding: 13px 32px;
+      font-size: 1rem;
+      font-weight: 800;
+      text-decoration: none;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn-white:hover  { opacity: 0.9; }
+    .btn-white:active { transform: scale(0.98); }
+
+    /* ── FOOTER ──────────────────────────────────────────────────── */
+    footer {
+      background: var(--white);
+      border-top: 1px solid var(--border);
+      text-align: center;
+      padding: 24px;
+      font-size: 0.82rem;
+      color: #aaa;
+    }
+
+    /* ── RESPONSIVE ──────────────────────────────────────────────── */
+    @media (max-width: 600px) {
+      .step:not(:last-child)::after { display: none; }
+      .steps { gap: 32px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <div class="header-inner">
+      <a class="logo" href="https://recommendtube.onrender.com/lp">RecommendTube</a>
+      <a class="header-cta" href="https://recommendtube.onrender.com/">アプリを使う</a>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-badge">無料で使える</div>
+    <h1>好きな YouTube 動画を、<br><span>みんなと共有しよう</span></h1>
+    <p>URL を貼るだけで登録完了。ランダム取得して、good / bad で評価し合える<br>シンプルな動画共有サービスです。</p>
+    <div class="hero-actions">
+      <a class="btn-primary" href="https://recommendtube.onrender.com/">さっそく使ってみる →</a>
+      <a class="btn-secondary" href="#how">使い方を見る</a>
+    </div>
+  </section>
+
+  <!-- FEATURES -->
+  <section class="features">
+    <div class="section-inner">
+      <p class="section-label">Features</p>
+      <h2 class="section-title">3 つの機能だけ、シンプルに</h2>
+      <p class="section-sub">余計な設定なし。アカウント登録なし。URL を貼るだけですぐ始められます。</p>
+      <div class="feature-grid">
+        <div class="feature-card">
+          <span class="feature-icon">🎲</span>
+          <h3>ランダム発見</h3>
+          <p>ボタンひとつで登録済み動画をランダム取得。思いがけない名動画との出会いを楽しめます。</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">🔗</span>
+          <h3>かんたん登録</h3>
+          <p>youtube.com と youtu.be の両形式に対応。URL を貼り付けてボタンを押すだけで登録完了です。</p>
+        </div>
+        <div class="feature-card">
+          <span class="feature-icon">👍</span>
+          <h3>good / bad 投票</h3>
+          <p>取得した動画に good か bad を投票。ブラウザごとに 1 動画 1 票まで。件数はリアルタイムで反映されます。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="how" id="how">
+    <div class="section-inner">
+      <p class="section-label">How it works</p>
+      <h2 class="section-title">3 ステップで使えます</h2>
+      <p class="section-sub">アカウント登録も設定も不要。今すぐ始められます。</p>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <h3>URL を登録する</h3>
+          <p>おすすめしたい YouTube 動画の URL を入力欄に貼り付けて「投稿する」を押すだけ。</p>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <h3>ランダムに取得する</h3>
+          <p>「ランダム取得」を押すと、登録された動画の中から 1 件をプレイヤーで表示します。</p>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <h3>good / bad を押す</h3>
+          <p>動画を見て良ければ 👍 good、微妙なら 👎 bad を押して投票。件数が表示されます。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA BANNER -->
+  <section class="cta-banner">
+    <h2>まずは動画を 1 本、登録してみよう</h2>
+    <p>アカウント不要。URL を貼るだけで今すぐ始められます。</p>
+    <a class="btn-white" href="https://recommendtube.onrender.com/">アプリを開く →</a>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <p>&copy; 2026 RecommendTube</p>
+  </footer>
+
+</body>
+</html>
