@@ -1,0 +1,15 @@
+# 仮想環境
+.venv/
+
+# Pythonキャッシュ
+__pycache__/
+*.pyc
+
+# DB
+*.db
+
+# 環境変数
+.env
+
+# その他
+.claude/
